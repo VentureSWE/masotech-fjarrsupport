@@ -324,7 +324,9 @@ showCmWindow({bool isStartup = false}) async {
     if (await windowManager.getOpacity() != 1) {
       await windowManager.setOpacity(1);
       await windowManager.focus();
-      await windowManager.minimize(); //needed
+      if (!isMasotechSupport) {
+        await windowManager.minimize(); //needed
+      }
       await windowManager.setSizeAlignment(
           kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
       windowOnTop(null);

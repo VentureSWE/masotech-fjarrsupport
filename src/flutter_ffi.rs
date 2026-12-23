@@ -50,7 +50,9 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
         *config::APP_DIR.write().unwrap() = app_dir.to_owned();
     }
     // core_main's load_custom_client does not work for flutter since it is only applied to its load_library in main.c
-    if custom_client_config.is_empty() {
+    if cfg!(all(feature = "masotech-client", target_os = "windows"))
+        || custom_client_config.is_empty()
+    {
         crate::load_custom_client();
     } else {
         crate::read_custom_client(custom_client_config);
@@ -2768,6 +2770,17 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
 }
 
 pub fn main_get_common(key: String) -> String {
+    #[cfg(all(feature = "masotech-client", target_os = "windows"))]
+    if key == "masotech-session-state" {
+        return match crate::ipc::get_config(&key) {
+            Ok(Some(state)) => state,
+            Ok(None) => "unknown".to_owned(),
+            Err(err) => {
+                log::trace!("Could not read Masotech session state: {err}");
+                "unknown".to_owned()
+            }
+        };
+    }
     if key == "is-printer-installed" {
         #[cfg(target_os = "windows")]
         {
@@ -2855,6 +2868,10 @@ pub fn main_get_common_sync(key: String) -> SyncReturn<String> {
     }
     // Metadata verification performs blocking network requests. Keep this key on
     // the asynchronous FFI path to avoid blocking the calling Flutter isolate.
+    #[cfg(all(feature = "masotech-client", target_os = "windows"))]
+    if key == "masotech-session-state" {
+        return SyncReturn("error:unsupported".to_owned());
+    }
     if key.starts_with("verified-download-url-") {
         return SyncReturn("error:unsupported".to_owned());
     }

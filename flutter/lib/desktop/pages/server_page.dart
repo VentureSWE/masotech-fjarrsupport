@@ -62,6 +62,14 @@ class _DesktopServerPageState extends State<DesktopServerPage>
   }
 
   @override
+  void onWindowMinimize() {
+    if (isMasotechSupport &&
+        gFFI.serverModel.clients.any((client) => !client.disconnected)) {
+      windowManager.restore();
+    }
+  }
+
+  @override
   void onWindowClose() {
     // Other platforms keep the old behaviour exactly: the ambiguity this guards against is a
     // Linux session logout, which closes every window in the session.
@@ -200,7 +208,7 @@ class ConnectionManagerState extends State<ConnectionManager>
             child: DesktopTab(
               showTitle: false,
               showMaximize: false,
-              showMinimize: true,
+              showMinimize: !isMasotechSupport,
               showClose: true,
               onWindowCloseButton: handleWindowCloseButton,
               controller: serverModel.tabController,
@@ -461,10 +469,13 @@ class _CmHeaderState extends State<_CmHeader>
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [
-            Color(0xff00bfe1),
-            Color(0xff0071ff),
-          ],
+          colors: isMasotechSupport
+              ? client.disconnected
+                  ? [const Color(0xFF333C4B), const Color(0xFF536174)]
+                  : client.authorized
+                      ? [const Color(0xFF08783E), const Color(0xFF11643A)]
+                      : [const Color(0xFF925100), const Color(0xFF744000)]
+              : [const Color(0xff00bfe1), const Color(0xff0071ff)],
         ),
       ),
       margin: EdgeInsets.symmetric(horizontal: 5.0, vertical: 10.0),
@@ -533,11 +544,17 @@ class _CmHeaderState extends State<_CmHeader>
                     child: Row(
                   children: [
                     Text(
-                      client.authorized
+                      isMasotechSupport
                           ? client.disconnected
-                              ? translate("Disconnected")
-                              : translate("Connected")
-                          : "${translate("Request access to your device")}...",
+                              ? 'ANSLUTNING AVSLUTAD'
+                              : client.authorized
+                                  ? 'SUPPORT PÅGÅR'
+                                  : 'SUPPORTFÖRFRÅGAN'
+                          : client.authorized
+                              ? client.disconnected
+                                  ? translate("Disconnected")
+                                  : translate("Connected")
+                              : "${translate("Request access to your device")}...",
                       style: TextStyle(color: Colors.white),
                     ).marginOnly(right: 8.0),
                     if (client.authorized)
@@ -872,11 +889,48 @@ class _CmControlPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isMasotechSupport) return _buildMasotechControls(context);
     return client.authorized
         ? client.disconnected
             ? buildDisconnected(context)
             : buildAuthorized(context)
         : buildUnAuthorized(context);
+  }
+
+  Widget _buildMasotechControls(BuildContext context) {
+    final active = client.authorized && !client.disconnected;
+    final ended = client.disconnected;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!ended && !active)
+          const Text('Kontrollera anslutningens ID med supporten innan du tillåter.',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
+        if (!ended && !active)
+          const SizedBox(height: 6),
+        if (!ended && !active)
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF175CA9),
+              minimumSize: const Size.fromHeight(44)),
+            onPressed: () => checkClickTime(client.id, () {
+              handleAccept(context);
+            }),
+            child: const Text('Tillåt support'),
+          ),
+        const SizedBox(height: 6),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: active ? const Color(0xFFB91C1C)
+                : const Color(0xFF333C4B),
+            minimumSize: const Size.fromHeight(44)),
+          onPressed: () => checkClickTime(client.id,
+              ended ? handleClose : handleDisconnect),
+          child: Text(ended ? 'Stäng' : active ? 'Avsluta support' : 'Neka'),
+        ),
+      ],
+    ).marginOnly(bottom: 8);
   }
 
   buildAuthorized(BuildContext context) {

@@ -2534,6 +2534,72 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
+    // Separate, opt-in OSS branding. The vendor custom.txt verification path below
+    // remains unchanged for ordinary builds.
+    #[cfg(all(feature = "masotech-client", target_os = "windows"))]
+    {
+        load_masotech_client();
+        return;
+    }
+    #[cfg(not(all(feature = "masotech-client", target_os = "windows")))]
+    load_vendor_custom_client();
+}
+
+#[cfg(all(feature = "masotech-client", target_os = "windows"))]
+fn load_masotech_client() {
+    *config::APP_NAME.write().unwrap() = "MasotechSupport".to_owned();
+    {
+        let mut settings = config::HARD_SETTINGS.write().unwrap();
+        for (key, value) in [
+            ("conn-type", "incoming"),
+            ("disable-settings", "Y"),
+            ("disable-installation", "Y"),
+            ("disable-tcp-listen", "Y"),
+        ] {
+            settings.insert(key.to_owned(), value.to_owned());
+        }
+    }
+    {
+        let mut settings = config::OVERWRITE_SETTINGS.write().unwrap();
+        for (key, value) in [
+            ("custom-rendezvous-server", "remote.masotech.se"),
+            ("relay-server", "remote.masotech.se"),
+            ("key", "SMWxC3+NtXuK0vfJ9N7aenHHEDO+BPhS4THNxJDmDsA="),
+            ("approve-mode", "click"),
+            ("verification-method", "use-temporary-password"),
+            ("access-mode", "custom"),
+            ("enable-keyboard", "Y"),
+            ("enable-clipboard", "N"),
+            ("enable-file-transfer", "N"),
+            ("enable-camera", "N"),
+            ("enable-terminal", "N"),
+            ("enable-tunnel", "N"),
+            ("enable-audio", "N"),
+            ("enable-remote-printer", "N"),
+            ("enable-remote-restart", "N"),
+            ("enable-privacy-mode", "N"),
+            ("enable-block-input", "N"),
+            ("enable-record-session", "N"),
+            ("allow-remote-config-modification", "N"),
+            ("direct-server", "N"),
+        ] {
+            settings.insert(key.to_owned(), value.to_owned());
+        }
+    }
+    config::OVERWRITE_LOCAL_SETTINGS.write().unwrap().insert(
+        "allow-remote-cm-modification".to_owned(),
+        "N".to_owned(),
+    );
+    {
+        let mut settings = config::BUILTIN_SETTINGS.write().unwrap();
+        settings.insert("enable-perm-change-in-accept-window".to_owned(), "N".to_owned());
+        settings.insert("allow-logon-screen-password".to_owned(), "N".to_owned());
+        settings.insert("hide-elevate-button-in-accept-window".to_owned(), "Y".to_owned());
+    }
+}
+
+#[cfg(not(all(feature = "masotech-client", target_os = "windows")))]
+fn load_vendor_custom_client() {
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());

@@ -1012,6 +1012,20 @@ async fn handle(data: Data, stream: &mut Connection) {
                 let value;
                 if name == "id" {
                     value = Some(Config::get_id());
+                } else if name == "masotech-session-state"
+                    && cfg!(all(feature = "masotech-client", target_os = "windows"))
+                {
+                    // Authorized connections take precedence over handshakes.
+                    // An IPC failure is distinct from a successful zero count.
+                    let alive = crate::Connection::alive_conns();
+                    let authorized = crate::server::AUTHED_CONNS.lock().unwrap();
+                    value = Some(if !authorized.is_empty() {
+                        "active"
+                    } else if !alive.is_empty() {
+                        "request"
+                    } else {
+                        "idle"
+                    }.to_owned());
                 } else if name == "temporary-password" {
                     value = Some(password::temporary_password());
                 } else if name == "permanent-password-storage-and-salt" {

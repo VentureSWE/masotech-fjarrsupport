@@ -121,6 +121,8 @@ def make_parser():
         default='',
         help='Integrate features, windows only.'
              'Available: [Not used for now]. Special value is "ALL" and empty "". Default is empty.')
+    parser.add_argument('--masotech-client', action='store_true',
+                        help='Build the Masotech Windows support prototype')
     parser.add_argument('--flutter', action='store_true',
                         help='Build flutter package', default=False)
     parser.add_argument(
@@ -318,6 +320,10 @@ def linux_packaging_branch():
 
 def get_features(args):
     features = ['inline'] if not args.flutter else []
+    if args.masotech_client:
+        if not windows or not args.flutter:
+            raise ValueError('--masotech-client requires Windows Flutter')
+        features.append('masotech-client')
     if args.hwcodec:
         features.append('hwcodec')
     if args.vram:

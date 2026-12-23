@@ -3906,8 +3906,12 @@ Widget loadIcon(double size) {
           ));
 }
 
+bool get isMasotechSupport =>
+    isWindows && bind.mainGetAppNameSync() == 'MasotechSupport';
+
 var imcomingOnlyHomeSize = Size(280, 300);
 Size getIncomingOnlyHomeSize() {
+  if (isMasotechSupport) return const Size(431, 500);
   final magicWidth = isWindows ? 11.0 : 2.0;
   final magicHeight = 10.0;
   return imcomingOnlyHomeSize +
